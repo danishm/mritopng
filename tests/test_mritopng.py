@@ -1,5 +1,6 @@
 """Tests for mritopng"""
 
+import io
 import os
 import sys
 import uuid
@@ -7,6 +8,7 @@ import shutil
 import tempfile
 import unittest
 import png
+import pydicom
 import mritopng
 import traceback
 import numpy as np
@@ -30,6 +32,20 @@ def same_picture(path_a, path_b):
         each version of pypng compresses the same picture differently
     """
     return np.array_equal(read_shades(path_a), read_shades(path_b))
+
+
+def make_scan(pixels):
+    """ Makes a DICOM file in memory with the given pixels """
+    pixels = np.asarray(pixels, np.uint16)
+    curr_path = os.path.dirname(os.path.realpath(__file__))
+    scan = pydicom.dcmread(os.path.join(curr_path, 'data', 'no-black.dcm'))
+    scan.Rows, scan.Columns = pixels.shape
+    scan.PixelData = pixels.tobytes()
+
+    mri_file = io.BytesIO()
+    scan.save_as(mri_file)
+    mri_file.seek(0)
+    return mri_file
 
 
 class TestMRIToPNG(unittest.TestCase):
@@ -169,6 +185,45 @@ class TestMRIToPNG(unittest.TestCase):
         shades = read_shades(actual_path)
         self.assertEqual((12, 12), shades.shape)
         self.assertEqual([0, 128, 255], [int(shades[row, 0]) for row in (0, 4, 8)])
+
+    def test_black_scan(self):
+        """ A completely black scan should become a black picture """
+        for do_auto_contrast in (False, True):
+            with self.subTest(auto_contrast=do_auto_contrast):
+                png_file = io.BytesIO()
+
+                # Dividing by zero is only a warning in numpy
+                with np.errstate(all='raise'):
+                    mritopng.mri_to_png(make_scan(np.zeros((4, 6))), png_file, do_auto_contrast)
+
+                width, height, rows, _ = png.Reader(bytes=png_file.getvalue()).read()
+                self.assertEqual((6, 4), (width, height))
+                self.assertEqual({0}, {shade for row in rows for shade in row})
+
+    def test_auto_contrast_keeps_small_details(self):
+        """ When almost all of the image has the same shade, the few pixels
+            that differ should not disappear
+        """
+        pixels = np.zeros((20, 20), np.uint8)
+        pixels[5, 5:8] = [100, 200, 255]
+        image = mritopng.GrayscaleImage(pixels, 20, 20)
+
+        with np.errstate(all='raise'):
+            result = contrast.auto_contrast(image)
+
+        np.testing.assert_array_equal(result.image, pixels)
+
+    def test_auto_contrast_single_shade(self):
+        """ There is no contrast to improve in an image with a single shade """
+        for shade in (0, 100, 255):
+            with self.subTest(shade=shade):
+                pixels = np.full((4, 4), shade, np.uint8)
+                image = mritopng.GrayscaleImage(pixels, 4, 4)
+
+                with np.errstate(all='raise'):
+                    result = contrast.auto_contrast(image)
+
+                np.testing.assert_array_equal(result.image, pixels)
 
     def test_folder_convert(self):
         curr_path = os.path.dirname(os.path.realpath(__file__))

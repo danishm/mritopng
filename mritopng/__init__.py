@@ -29,8 +29,14 @@ def extract_grayscale_image(mri_file):
     #Convert to float to avoid overflow or underflow losses.
     image_2d = plan.pixel_array.astype(float)
 
+    # Negative values are clipped to 0. When nothing is above 0, the image is
+    # completely black and there is nothing to rescale
+    image_2d_scaled = np.maximum(image_2d, 0)
+    max_value = image_2d_scaled.max()
+
     # Rescaling grey scale between 0-255
-    image_2d_scaled = (np.maximum(image_2d,0) / image_2d.max()) * 255.0
+    if max_value > 0:
+        image_2d_scaled = (image_2d_scaled / max_value) * 255.0
     
     #Convert to uint
     image_2d_scaled = np.uint8(image_2d_scaled)

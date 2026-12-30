@@ -4,7 +4,7 @@ Convert DICOM Files to PNG
 [![Tests](https://github.com/danishm/mritopng/actions/workflows/tests.yml/badge.svg)](https://github.com/danishm/mritopng/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 *Important Changes*
-  - **Version 2.3** - Works with pydicom 3, and auto-contrast now uses the full range from black to white on images without any black in them. On Windows, a file that is not a scan no longer stops the conversion of a whole folder
+  - **Version 2.3** - Works with pydicom 3, and auto-contrast now uses the full range from black to white on images without any black in them. On Windows, a file that is not a scan no longer stops the conversion of a whole folder. Auto-contrast no longer turns an image black when almost all of it has the same shade, and completely black scans convert without warnings
   - **8/26/2018** - Ability to apply auto-contrast to the converted images
 
 Introduction

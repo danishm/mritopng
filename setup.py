@@ -28,6 +28,7 @@ setup(
     license='MIT',
     packages=['mritopng'],
     zip_safe=False,
+    python_requires='>=3',
     install_requires=[
         'pypng',
         'pydicom>=1.0.0',
