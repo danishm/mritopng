@@ -23,7 +23,7 @@ def mri_to_png(mri_file, png_file, do_auto_contrast=False):
 
 def extract_grayscale_image(mri_file):
     # Extracting data from the mri file
-    plan = pydicom.read_file(mri_file)
+    plan = pydicom.dcmread(mri_file)
     shape = plan.pixel_array.shape
 
     #Convert to float to avoid overflow or underflow losses.
@@ -55,12 +55,10 @@ def convert_file(mri_file_path, png_file_path, auto_contrast=False):
         print('Removing existing output file %s' % png_file_path)
         os.remove(png_file_path)
 
-    mri_file = open(mri_file_path, 'rb')
-    png_file = open(png_file_path, 'wb')
-
-    mri_to_png(mri_file, png_file, auto_contrast)
-
-    png_file.close()
+    # Both files are closed even when the conversion fails. Windows can't
+    # remove the unfinished png file while it's still open.
+    with open(mri_file_path, 'rb') as mri_file, open(png_file_path, 'wb') as png_file:
+        mri_to_png(mri_file, png_file, auto_contrast)
 
 
 def convert_folder(mri_folder, png_folder, auto_contrast=False):

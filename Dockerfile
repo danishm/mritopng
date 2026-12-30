@@ -1,7 +1,6 @@
-FROM python:3.6
+FROM python:3.13
 COPY . /app
 WORKDIR /app
-RUN pip install -r requirements.txt
-RUN python setup.py install
-RUN nosetests
+RUN pip install .
+RUN python -m unittest discover -s tests
 RUN mritopng --help

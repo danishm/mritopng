@@ -3,15 +3,16 @@
 from setuptools import setup
 
 def readme():
-    """Function to extract readme text from the README.rst file"""
-    with open('README.md') as f:
+    """Function to extract readme text from the README.md file"""
+    with open('README.md', encoding='utf-8') as f:
         return f.read()
 
 setup(
     name='mritopng',
-    version='2.2',
+    version='2.3',
     description='Easily convert MRI filed based on the DICOM format to a PNG image',
     long_description=readme(),
+    long_description_content_type='text/markdown',
     classifiers=[
         'Development Status :: 4 - Beta',
         'License :: OSI Approved :: MIT License',

@@ -4,9 +4,9 @@ import os
 import sys
 import uuid
 import shutil
-import filecmp
 import tempfile
 import unittest
+import png
 import mritopng
 import traceback
 import numpy as np
@@ -16,6 +16,22 @@ from mritopng import contrast
 test_out_path = os.path.abspath(os.path.join(os.path.dirname( __file__ ), '..', 'build', 'test'))
 shutil.rmtree(test_out_path, ignore_errors=True)
 os.makedirs(test_out_path)
+
+
+def read_shades(png_path):
+    """ Reads the shades of a grayscale PNG file into a 2D array """
+    with open(png_path, 'rb') as png_file:
+        _, _, rows, _ = png.Reader(file=png_file).read()
+        return np.vstack([np.array(row) for row in rows])
+
+
+def same_picture(path_a, path_b):
+    """ Compares the shades and not the bytes of the files, because
+        each version of pypng compresses the same picture differently
+    """
+    return np.array_equal(read_shades(path_a), read_shades(path_b))
+
+
 class TestMRIToPNG(unittest.TestCase):
     """ Basic tests for mritopng """
 
@@ -39,7 +55,7 @@ class TestMRIToPNG(unittest.TestCase):
         except Exception as err:
             self.fail('%s' % err)
 
-        self.assertTrue(filecmp.cmp(actual_path, expected_path),
+        self.assertTrue(same_picture(actual_path, expected_path),
                         'PNG generated from dicom1 does not match the expected version')
     
 
@@ -63,7 +79,7 @@ class TestMRIToPNG(unittest.TestCase):
             except Exception as err:
                 self.fail('%s' % err)
             
-            self.assertTrue(filecmp.cmp(actual_path, expected_path),
+            self.assertTrue(same_picture(actual_path, expected_path),
                             'PNG generated from dicom1 does not match the expected version')
     
     def test_convert_file_auto_contrast(self):
@@ -88,7 +104,7 @@ class TestMRIToPNG(unittest.TestCase):
                 traceback.print_exc(file=sys.stdout)
                 self.fail('%s' % err)
 
-            self.assertTrue(filecmp.cmp(actual_path, expected_path),
+            self.assertTrue(same_picture(actual_path, expected_path),
                             'PNG generated from dicom1 does not match the expected version')
 
     
@@ -129,16 +145,41 @@ class TestMRIToPNG(unittest.TestCase):
         if not np.array_equal(result.image, expected):
             raise Exception("Expected:\n%s\n\nActual:\n%s\n"%(expected, result.image))
 
+    def test_auto_contrast_without_black(self):
+        """ The darkest shade should become black and the lightest white,
+            even when the image has no black in it to begin with
+        """
+        image = mritopng.GrayscaleImage(np.array([[50, 50], [150, 250]]), 2, 2)
+
+        result = contrast.auto_contrast(image)
+
+        # (150 - 50) * 255 / (250 - 50) = 127.5, which is stored as 127
+        np.testing.assert_array_equal(result.image, [[0, 0], [127, 255]])
+
+    def test_convert_file_auto_contrast_without_black(self):
+        """ Same as above, starting from a DICOM file. no-black.dcm is made up,
+            with three bands that have the values 1000, 2500 and 4000
+        """
+        curr_path = os.path.dirname(os.path.realpath(__file__))
+        sample_path = os.path.join(curr_path, 'data', 'no-black.dcm')
+        actual_path = os.path.join(test_out_path, 'no-black.png')
+
+        mritopng.convert_file(sample_path, actual_path, auto_contrast=True)
+
+        shades = read_shades(actual_path)
+        self.assertEqual((12, 12), shades.shape)
+        self.assertEqual([0, 128, 255], [int(shades[row, 0]) for row in (0, 4, 8)])
+
     def test_folder_convert(self):
         curr_path = os.path.dirname(os.path.realpath(__file__))
         mri_dir_path = os.path.join(curr_path, 'data', 'samples')
-        png_dir_path = os.path.join(curr_path, 'data', 'png_dir')
+        temp_path = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, temp_path)
+        png_dir_path = os.path.join(temp_path, 'png_dir')
 
         mritopng.convert_folder(mri_dir_path, png_dir_path)
         
         valid_files = {'dicom1.png', '000012.dcm.png', '000017.dcm.png'}
         converted_files = set(os.listdir(png_dir_path))
 
-        # cleanup before assertion.
-        shutil.rmtree(png_dir_path)
         self.assertEqual(valid_files, converted_files, 'Invalid dicom left a stray png file.')
