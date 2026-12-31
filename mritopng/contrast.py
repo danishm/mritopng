@@ -17,6 +17,12 @@ def auto_contrast(image):
     hist, _ = np.histogram(image.image.ravel(), bins=np.arange(0, 256))
     p_low = shade_at_percentile(hist, .01)
     p_high = shade_at_percentile(hist, .99)
+
+    # Almost all of the image has the same shade, so there is no range to
+    # stretch. Dividing by zero would make the whole image black
+    if p_high == p_low:
+        return image
+
     a = 255.0/(p_high - p_low)
     b = -1.0 * a * p_low
 

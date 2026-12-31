@@ -1,9 +1,10 @@
 Convert DICOM Files to PNG
 ===========================
 
-[![CircleCI](https://circleci.com/gh/danishm/mritopng.svg?style=shield)](https://circleci.com/gh/danishm/mritopng) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Tests](https://github.com/danishm/mritopng/actions/workflows/tests.yml/badge.svg)](https://github.com/danishm/mritopng/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 *Important Changes*
+  - **Version 2.3** - Works with pydicom 3, and auto-contrast now uses the full range from black to white on images without any black in them. On Windows, a file that is not a scan no longer stops the conversion of a whole folder. Auto-contrast no longer turns an image black when almost all of it has the same shade, and completely black scans convert without warnings
   - **8/26/2018** - Ability to apply auto-contrast to the converted images
 
 Introduction
@@ -20,14 +21,15 @@ This module should help you convert all the DICOM based scans to PNG files. This
 Installation
 ------------
 
-To have known to work dependencies use beforehand::
+```sh
+pip install mritopng
+```
 
-    pip install -r requirements.txt
+Or, from a copy of this repository:
 
-`mritopng` comes with a `setup.py` script to use with distutils. After unpacking the distribution, `cd` into the directory and execute the command::
-
-    python setup.py install
-
+```sh
+pip install .
+```
 
 This will install two things
 

@@ -23,14 +23,20 @@ def mri_to_png(mri_file, png_file, do_auto_contrast=False):
 
 def extract_grayscale_image(mri_file):
     # Extracting data from the mri file
-    plan = pydicom.read_file(mri_file)
+    plan = pydicom.dcmread(mri_file)
     shape = plan.pixel_array.shape
 
     #Convert to float to avoid overflow or underflow losses.
     image_2d = plan.pixel_array.astype(float)
 
+    # Negative values are clipped to 0. When nothing is above 0, the image is
+    # completely black and there is nothing to rescale
+    image_2d_scaled = np.maximum(image_2d, 0)
+    max_value = image_2d_scaled.max()
+
     # Rescaling grey scale between 0-255
-    image_2d_scaled = (np.maximum(image_2d,0) / image_2d.max()) * 255.0
+    if max_value > 0:
+        image_2d_scaled = (image_2d_scaled / max_value) * 255.0
     
     #Convert to uint
     image_2d_scaled = np.uint8(image_2d_scaled)
@@ -55,12 +61,10 @@ def convert_file(mri_file_path, png_file_path, auto_contrast=False):
         print('Removing existing output file %s' % png_file_path)
         os.remove(png_file_path)
 
-    mri_file = open(mri_file_path, 'rb')
-    png_file = open(png_file_path, 'wb')
-
-    mri_to_png(mri_file, png_file, auto_contrast)
-
-    png_file.close()
+    # Both files are closed even when the conversion fails. Windows can't
+    # remove the unfinished png file while it's still open.
+    with open(mri_file_path, 'rb') as mri_file, open(png_file_path, 'wb') as png_file:
+        mri_to_png(mri_file, png_file, auto_contrast)
 
 
 def convert_folder(mri_folder, png_folder, auto_contrast=False):
